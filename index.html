@@ -4,111 +4,94 @@
 <meta charset="utf-8">
 <script src="coi-serviceworker.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GigaAM Multilingual v2 — in-browser transcription</title>
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Turn speech into text for free. Your audio never leaves your device.">
+<title>Speech to text</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23e5484d'/></svg>">
 <style>
-  :root { --fg:#1d1d1f; --muted:#6e6e73; --line:#d2d2d7; --bg:#fbfbfd; --card:#fff; --acc:#0a66d8; --bad:#c0362c; --ok:#1a7f37; }
+  :root { --fg:#1b1b1a; --muted:#6b6a66; --bg:#f6f5f2; --card:#fff; --line:#e3e1db; --soft:#efede8; --rec:#d93d42; }
   @media (prefers-color-scheme: dark) {
-    :root { --fg:#f2f2f7; --muted:#a1a1a6; --line:#3a3a3c; --bg:#111113; --card:#1c1c1e; --acc:#4c9bff; --bad:#ff6b5e; --ok:#3fb950; }
+    :root { --fg:#f1f0ec; --muted:#a3a19b; --bg:#161615; --card:#201f1e; --line:#353431; --soft:#2b2a28; --rec:#e5484d; }
   }
   * { box-sizing: border-box; }
-  body { font: 15px/1.45 system-ui, -apple-system, sans-serif; color: var(--fg); background: var(--bg); margin: 0; }
-  main { max-width: 880px; margin: 0 auto; padding: 24px 20px 64px; }
-  h1 { font-size: 22px; margin: 0 0 4px; }
-  .sub { color: var(--muted); margin: 0 0 20px; }
-  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
-  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 12px; }
-  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-  .row + .row { margin-top: 10px; }
-  label { color: var(--muted); font-size: 13px; }
-  select, input[type=text], button { font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--fg); }
-  input[type=text] { flex: 1; min-width: 260px; }
-  button { cursor: pointer; }
-  button.primary { background: var(--acc); border-color: var(--acc); color: #fff; }
-  button:disabled { opacity: .45; cursor: default; }
-  button.rec { border-color: var(--bad); color: var(--bad); }
-  button.rec.on { background: var(--bad); color: #fff; }
-  .badge { font-size: 12px; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); }
-  .badge.ok { color: var(--ok); border-color: var(--ok); }
-  .badge.bad { color: var(--bad); border-color: var(--bad); }
-  progress { width: 100%; height: 8px; margin-top: 10px; }
-  #status { margin-top: 8px; font-size: 13px; color: var(--muted); min-height: 1.2em; }
-  #drop { border: 1.5px dashed var(--line); border-radius: 10px; padding: 14px; text-align: center; color: var(--muted); }
-  #drop.over { border-color: var(--acc); color: var(--acc); }
-  audio { width: 100%; margin-top: 10px; }
-  #segments { margin-top: 12px; max-height: 360px; overflow: auto; }
-  .seg { display: grid; grid-template-columns: 64px 1fr; gap: 10px; padding: 4px 0; border-top: 1px solid var(--line); }
-  .seg:first-child { border-top: 0; }
-  .ts { font: 12px ui-monospace, monospace; color: var(--muted); padding-top: 2px; }
-  .stats { font: 12px ui-monospace, monospace; color: var(--muted); margin-top: 10px; }
-  details pre { font: 12px/1.4 ui-monospace, monospace; white-space: pre-wrap; max-height: 260px; overflow: auto; margin: 8px 0 0; }
-  .err { color: var(--bad); }
+  [hidden] { display: none !important; }
+  body { margin: 0; min-height: 100vh; font: 17px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--fg); background: var(--bg); }
+  body.over { outline: 3px dashed var(--rec); outline-offset: -12px; }
+  main { max-width: 600px; margin: 0 auto; padding: clamp(32px, 9vh, 96px) 20px 40px; }
+  h1 { font-size: clamp(30px, 7vw, 40px); line-height: 1.1; letter-spacing: -.025em; margin: 0 0 8px; }
+  p { margin: 0; }
+  .muted { color: var(--muted); }
+  .small { font-size: 14px; }
+  .card { margin-top: 28px; padding: 24px; background: var(--card); border: 1px solid var(--line); border-radius: 20px; }
+  .lang { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  button, select { font: inherit; color: inherit; border: 0; border-radius: 12px; min-height: 44px; padding: 0 18px; background: var(--soft); cursor: pointer; }
+  select { min-width: 0; text-overflow: ellipsis; appearance: none; padding-right: 40px; background: var(--soft) url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round'><path d='M1 1.5l5 5 5-5'/></svg>") no-repeat right 16px center / 11px; }
+  button:hover, select:hover { filter: brightness(.96); }
+  :focus-visible { outline: 2px solid var(--fg); outline-offset: 3px; }
+  .main { background: var(--fg); color: var(--bg); font-weight: 600; }
+  .stage { padding: 36px 0 12px; text-align: center; }
+  #rec { touch-action: none; user-select: none; -webkit-user-select: none; width: 104px; height: 104px; min-height: 0; padding: 0; border-radius: 50%; background: var(--rec); display: inline-grid; place-items: center; }
+  #rec svg { width: 40px; height: 40px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; }
+  #rec .stop, .recording #rec .mic { display: none; }
+  .recording #rec .stop { display: block; }
+  .recording #rec { animation: pulse 1.6s infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 14px color-mix(in srgb, var(--rec) 20%, transparent); } }
+  @media (prefers-reduced-motion: reduce) { .recording #rec { animation: none; } }
+  #recLabel { margin: 14px 0 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  progress { width: 100%; height: 8px; margin: 14px 0 20px; accent-color: var(--fg); }
+  #text { margin-top: 20px; font-size: 19px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 50vh; overflow: auto; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+  #msg { margin-top: 16px; padding: 12px 16px; border-radius: 12px; background: var(--soft); }
+  footer { margin-top: 20px; text-align: center; text-wrap: balance; }
+  #langs, #model, #repo { margin-top: 12px; }
+  #repo a { display: inline-flex; align-items: center; gap: 7px; padding: 6px 0; }
+  #repo svg { width: 18px; height: 18px; fill: currentColor; }
+  footer a { color: inherit; text-underline-offset: 3px; }
 </style>
 </head>
 <body>
 <main>
-  <h1>GigaAM Multilingual v2 in the browser</h1>
-  <p class="sub">transcribe.cpp compiled to WebAssembly. The model and audio stay on this device.
-    <span id="env"></span></p>
+  <h1>Speech to text</h1>
+  <p class="muted">Free and private. Your audio never leaves this device.</p>
 
-  <section>
-    <h2>1 · Model</h2>
-    <div class="row">
-      <label for="src">Source</label>
-      <select id="src">
-        <option value="https://huggingface.co/handy-computer/gigaam-multilingual-v2-e2e-rnnt-gguf/resolve/main/gigaam-multilingual-v2-e2e-rnnt-Q4_K_M.gguf">Hugging Face · Q4_K_M (465 MB)</option>
-        <option value="https://huggingface.co/handy-computer/gigaam-multilingual-v2-e2e-rnnt-gguf/resolve/main/gigaam-multilingual-v2-e2e-rnnt-Q8_0.gguf">Hugging Face · Q8_0 (828 MB)</option>
-      </select>
-      <label for="backend">Backend</label>
-      <select id="backend">
-        <option value="auto">WebGPU (CPU fallback)</option>
-        <option value="cpu">CPU (WASM SIMD)</option>
-      </select>
-      <label for="threads">Threads</label>
-      <select id="threads"></select>
-      <button id="load" class="primary">Load model</button>
-    </div>
-    <div class="row">
-      <span id="cache" class="badge">cache: …</span>
-      <button id="clear">Clear cache</button>
-    </div>
-    <progress id="prog" max="1" value="0" hidden></progress>
-    <div id="status">Not loaded.</div>
-  </section>
-
-  <section>
-    <h2>2 · Audio</h2>
-    <div id="drop">Drop an audio or video file here, or
-      <input type="file" id="file" accept="audio/*,video/*"></div>
-    <div class="row">
-      <button id="rec" class="rec">● Record</button>
-      <span id="recTime" class="badge" hidden>0:00</span>
-      <span id="audioInfo" class="badge" hidden></span>
-    </div>
-    <audio id="player" controls hidden></audio>
-  </section>
-
-  <section>
-    <h2>3 · Transcribe</h2>
-    <div class="row">
+  <div class="card">
+    <div class="lang">
       <label for="lang">Language</label>
-      <select id="lang"><option value="">model default</option></select>
-      <label title="Shows text as it goes and lets you stop, but costs some accuracy at each cut. On by default for audio over 10 min."><input type="checkbox" id="split"> cut at pauses every 1–2 min</label>
-      <button id="go" class="primary" disabled>Transcribe</button>
-      <button id="stop" disabled>Stop</button>
+      <select id="lang"></select>
     </div>
-    <progress id="runProg" max="1" value="0" hidden></progress>
-    <div id="segments"></div>
-    <div class="row" style="margin-top:10px">
-      <button id="copy" disabled>Copy text</button>
-      <button id="save" disabled>Download .txt</button>
-    </div>
-    <div id="stats" class="stats"></div>
-  </section>
 
-  <details>
-    <summary>Log</summary>
-    <pre id="log"></pre>
-  </details>
+    <div id="start" class="stage">
+      <button id="rec" aria-labelledby="recLabel">
+        <svg class="mic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+        <svg class="stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="#fff"/></svg>
+      </button>
+      <p id="recLabel">Hold to record</p>
+      <button id="pick">Choose an audio or video file</button>
+      <input id="file" type="file" accept="audio/*,video/*" hidden>
+    </div>
+
+    <div id="work" class="stage" hidden>
+      <p id="workLabel" role="status"></p>
+      <progress id="bar" aria-labelledby="workLabel"></progress>
+      <button id="cancel">Cancel</button>
+    </div>
+
+    <div id="text" lang="en" hidden></div>
+    <div id="done" class="actions" hidden>
+      <button id="copy" class="main">Copy text</button>
+      <button id="save">Download</button>
+      <button id="redo" hidden></button>
+      <button id="again">Start over</button>
+    </div>
+    <p id="msg" role="alert" hidden></p>
+  </div>
+
+  <footer class="muted small">
+    <p id="note" hidden>The first time, this downloads a 465 MB speech model. After that it starts right away.</p>
+    <p id="langs"></p>
+    <p id="model">Speech model: <a href="https://huggingface.co/ai-sage/GigaAM-Multilingual-v2" target="_blank" rel="noopener">GigaAM Multilingual v2</a></p>
+    <p id="repo"><a href="https://github.com/tjvjk/gigaam-web" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-.515-.172-1.609.063-2.062.625-.078 1.468.25 1.968.703.594-.187 1.219-.281 1.985-.281.765 0 1.39.094 1.953.265.484-.437 1.344-.765 1.969-.687.218.422.25 1.515.046 2.047.5.593.766 1.39.766 2.203 0 1.922-1.453 3.375-3.547 3.64.531.344.89 1.094.89 1.954v1.625c0 .468.391.734.86.547C13.781 14.359 16 11.53 16 8.03 16 3.61 12.406 0 7.984 0 3.563 0 0 3.61 0 8.031a7.88 7.88 0 0 0 5.172 7.422c.422.156.828-.125.828-.547v-1.25c-.219.094-.5.156-.75.156-1.031 0-1.64-.562-2.078-1.609-.172-.422-.36-.672-.719-.719-.187-.015-.25-.093-.25-.187 0-.188.313-.328.625-.328.453 0 .844.281 1.25.86.313.452.64.655 1.031.655s.641-.14 1-.5c.266-.265.47-.5.657-.656"/></svg>GitHub</a></p>
+  </footer>
 </main>
 <script src="app.js"></script>
 </body>
